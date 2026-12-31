@@ -1,0 +1,78 @@
+{
+  "id": "hermes",
+  "nombre": "Proyecto HERMES",
+  "orden": 3,
+  "color": "#e5a000",
+  "descripcion": "Ejemplo para completar: la placa y el servidor del nodo.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Placa",
+      "tipo": "recurso",
+      "estado": "pendiente",
+      "notas": "Ejemplo: anota la versión y lo que falta.",
+      "fecha": "",
+      "etiquetas": [
+        "electrónica"
+      ],
+      "x": 60,
+      "y": 60
+    },
+    {
+      "id": "b2",
+      "titulo": "Servidor",
+      "tipo": "recurso",
+      "estado": "pendiente",
+      "notas": "Ejemplo: anota cómo se conecta el nodo.",
+      "fecha": "",
+      "etiquetas": [
+        "servidor"
+      ],
+      "x": 60,
+      "y": 220
+    },
+    {
+      "id": "b3",
+      "titulo": "Nodo subiendo datos al servidor",
+      "tipo": "hito",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [
+        "electrónica",
+        "servidor"
+      ],
+      "x": 380,
+      "y": 140
+    },
+    {
+      "id": "b4",
+      "titulo": "Siguiente mejora (idea)",
+      "tipo": "idea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 680,
+      "y": 140
+    }
+  ],
+  "conexiones": [
+    {
+      "desde": "b1",
+      "hacia": "b3",
+      "texto": ""
+    },
+    {
+      "desde": "b2",
+      "hacia": "b3",
+      "texto": ""
+    },
+    {
+      "desde": "b3",
+      "hacia": "b4",
+      "texto": ""
+    }
+  ],
+  "ejemplo": true
+}

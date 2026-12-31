@@ -1,0 +1,61 @@
+{
+  "id": "juego-roblox",
+  "nombre": "Juego de Roblox",
+  "orden": 4,
+  "color": "#d6455d",
+  "descripcion": "Ejemplo para completar: el juego y su documentación.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Documentar el juego",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: diseño, sistemas y roadmap.",
+      "fecha": "",
+      "etiquetas": [
+        "Claude Code"
+      ],
+      "x": 60,
+      "y": 120
+    },
+    {
+      "id": "b2",
+      "titulo": "Próxima función del juego",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [
+        "Roblox Studio"
+      ],
+      "x": 360,
+      "y": 120
+    },
+    {
+      "id": "b3",
+      "titulo": "Probar y publicar",
+      "tipo": "hito",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [
+        "Roblox Studio"
+      ],
+      "x": 660,
+      "y": 120
+    }
+  ],
+  "conexiones": [
+    {
+      "desde": "b1",
+      "hacia": "b2",
+      "texto": ""
+    },
+    {
+      "desde": "b2",
+      "hacia": "b3",
+      "texto": ""
+    }
+  ],
+  "ejemplo": true
+}

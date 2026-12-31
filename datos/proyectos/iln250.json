@@ -1,0 +1,82 @@
+{
+  "id": "iln250",
+  "nombre": "Global oral ILN250",
+  "orden": 1,
+  "color": "#4f7cff",
+  "descripcion": "Ejemplo para completar: preparar el global oral del ramo.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Revisar qué entra en el global",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [
+        "universidad"
+      ],
+      "x": 60,
+      "y": 80
+    },
+    {
+      "id": "b2",
+      "titulo": "Repasar materia por unidad",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [
+        "universidad"
+      ],
+      "x": 340,
+      "y": 40
+    },
+    {
+      "id": "b3",
+      "titulo": "Practicar respuestas en voz alta",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 340,
+      "y": 170
+    },
+    {
+      "id": "b4",
+      "titulo": "Rendir el global oral",
+      "tipo": "hito",
+      "estado": "pendiente",
+      "notas": "Ejemplo: agrega la fecha real cuando la tengas.",
+      "fecha": "",
+      "etiquetas": [
+        "universidad"
+      ],
+      "x": 620,
+      "y": 100
+    }
+  ],
+  "conexiones": [
+    {
+      "desde": "b1",
+      "hacia": "b2",
+      "texto": ""
+    },
+    {
+      "desde": "b1",
+      "hacia": "b3",
+      "texto": ""
+    },
+    {
+      "desde": "b2",
+      "hacia": "b4",
+      "texto": ""
+    },
+    {
+      "desde": "b3",
+      "hacia": "b4",
+      "texto": ""
+    }
+  ],
+  "ejemplo": true
+}
