@@ -304,51 +304,98 @@ function pintarTablero() {
   </div>`;
 }
 
-// ---------- Vista: mapa de relaciones (proyectos ↔ etiquetas) ----------
-function datosMapa() {
-  const etiquetas = new Map();
+// ---------- Vista: relaciones (un árbol por proyecto, en columnas) ----------
+// Cada columna es un proyecto: proyecto → sus etiquetas → bloques con esa etiqueta.
+// Las etiquetas que también usan otros proyectos se marcan con puntos de color,
+// en vez de cruzar líneas entre columnas.
+const MAPA = { ancho: 240, separacion: 22, margen: 30, arriba: 70 };
+
+function compartidas() {
+  const usos = new Map();
   for (const p of estado.proyectos)
     for (const b of p.bloques)
       for (const et of b.etiquetas || []) {
-        if (!etiquetas.has(et)) etiquetas.set(et, new Set());
-        etiquetas.get(et).add(p.id);
+        if (!usos.has(et)) usos.set(et, new Set());
+        usos.get(et).add(p.id);
       }
-  return [...etiquetas.entries()].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]));
+  return usos;
 }
-function svgMapa(interactivo) {
-  const ets = datosMapa();
-  const ps = estado.proyectos;
-  const filas = Math.max(ps.length, ets.length, 1);
-  const H = 60 + filas * 56, W = 760;
-  const yP = (i) => 50 + i * ((H - 70) / Math.max(ps.length, 1)) + 20;
-  const yE = (i) => 50 + i * ((H - 70) / Math.max(ets.length, 1)) + 20;
-  const idx = Object.fromEntries(ps.map((p, i) => [p.id, i]));
-  let lineas = "", nodos = "";
-  ets.forEach(([et, set], j) => {
-    for (const pid of set) {
-      const p = ps[idx[pid]];
-      lineas += `<path d="${curva({ x: 250, y: yP(idx[pid]) }, { x: 510, y: yE(j) })}" fill="none" stroke="${esc(p.color)}" stroke-width="2" opacity="0.7"/>`;
+
+function arbolEtiquetas(p) {
+  const grupos = new Map();
+  for (const b of p.bloques)
+    for (const et of b.etiquetas || []) {
+      if (!grupos.has(et)) grupos.set(et, []);
+      grupos.get(et).push(b);
     }
-    nodos += `<rect x="510" y="${yE(j) - 15}" width="200" height="30" rx="15" fill="#edf0f6" stroke="#c9d1e0"/>
-      <text x="610" y="${yE(j) + 5}" text-anchor="middle" font-size="13" fill="#1f2533" font-family="${FUENTE}">${esc(et)} (${set.size})</text>`;
+  const ramas = [...grupos.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const sueltos = p.bloques.filter((b) => !(b.etiquetas || []).length);
+  if (sueltos.length) ramas.push([null, sueltos]); // rama "sin etiqueta"
+  return ramas;
+}
+
+const corto = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+
+function svgMapa(interactivo) {
+  const { ancho, separacion, margen, arriba } = MAPA;
+  const usos = compartidas();
+  const porId = Object.fromEntries(estado.proyectos.map((p) => [p.id, p]));
+  let cuerpo = "", alto = 200;
+  estado.proyectos.forEach((p, i) => {
+    const x = margen + i * (ancho + separacion);
+    const tronco = x + 16;
+    let y = arriba;
+    let c = `<g ${interactivo ? `data-ir="${esc(p.id)}"` : ""}>
+      <rect x="${x}" y="${y}" width="${ancho}" height="38" rx="8" fill="${esc(p.color)}"/>
+      <text x="${x + 12}" y="${y + 24}" font-size="14" font-weight="700" fill="#ffffff" font-family="${FUENTE}">${esc(corto(p.nombre, 26))}</text></g>`;
+    y += 38;
+    const ramas = arbolEtiquetas(p);
+    if (!ramas.length) {
+      c += `<text x="${x + 12}" y="${y + 28}" font-size="12" fill="#7a8499" font-family="${FUENTE}">Sin etiquetas todavía</text>`;
+      y += 44;
+    }
+    let ultimaRama = y;
+    for (const [et, bloques] of ramas) {
+      y += 18;
+      const otros = et === null ? [] : [...(usos.get(et) || [])].filter((id) => id !== p.id).map((id) => porId[id]).filter(Boolean);
+      const medio = y + 13;
+      ultimaRama = medio;
+      c += `<line x1="${tronco}" y1="${medio}" x2="${x + 30}" y2="${medio}" stroke="#b8c0d2" stroke-width="2"/>
+        <rect x="${x + 30}" y="${y}" width="${ancho - 30}" height="26" rx="13" fill="${et === null ? "#ffffff" : "#edf0f6"}" stroke="${otros.length ? "#7a8499" : "#c9d1e0"}"${et === null ? ' stroke-dasharray="4 3"' : ""}/>
+        <text x="${x + 42}" y="${y + 17}" font-size="13" font-weight="${et === null ? 400 : 600}" fill="${et === null ? "#5d667a" : "#1f2533"}" font-family="${FUENTE}">${et === null ? "Sin etiqueta" : esc(corto(et, 18))}</text>`;
+      otros.forEach((o, k) => {
+        c += `<circle cx="${x + ancho - 14 - k * 13}" cy="${medio}" r="5" fill="${esc(o.color)}"><title>${esc(o.nombre)}</title></circle>`;
+      });
+      y += 26;
+      if (otros.length) {
+        c += `<text x="${x + 42}" y="${y + 14}" font-size="11" fill="#5d667a" font-family="${FUENTE}">también en: ${esc(corto(otros.map((o) => o.nombre).join(", "), 30))}</text>`;
+        y += 18;
+      }
+      const subTronco = x + 46;
+      const inicio = y;
+      bloques.forEach((b) => {
+        y += 18;
+        c += `<line x1="${subTronco}" y1="${y - 4}" x2="${subTronco + 10}" y2="${y - 4}" stroke="#d5dbe7" stroke-width="1.5"/>
+          <text x="${subTronco + 14}" y="${y}" font-size="11" fill="${b.estado === "hecho" ? "#7a8499" : "#3b4457"}" font-family="${FUENTE}"${b.estado === "hecho" ? ' text-decoration="line-through"' : ""}>${esc(corto(b.titulo, 30))}</text>`;
+      });
+      if (bloques.length) c += `<line x1="${subTronco}" y1="${inicio}" x2="${subTronco}" y2="${y - 4}" stroke="#d5dbe7" stroke-width="1.5"/>`;
+    }
+    if (ramas.length) c = `<line x1="${tronco}" y1="${arriba + 38}" x2="${tronco}" y2="${ultimaRama}" stroke="#b8c0d2" stroke-width="2"/>` + c;
+    cuerpo += c;
+    alto = Math.max(alto, y + 30);
   });
-  ps.forEach((p, i) => {
-    nodos += `<g ${interactivo ? `data-ir="${esc(p.id)}"` : ""}><rect x="50" y="${yP(i) - 18}" width="200" height="36" rx="8" fill="#ffffff" stroke="${esc(p.color)}" stroke-width="2"/>
-      <rect x="50" y="${yP(i) - 18}" width="8" height="36" rx="4" fill="${esc(p.color)}"/>
-      <text x="68" y="${yP(i) + 5}" font-size="14" font-weight="600" fill="#1f2533" font-family="${FUENTE}">${esc(p.nombre.length > 22 ? p.nombre.slice(0, 21) + "…" : p.nombre)}</text></g>`;
-  });
-  const titulos = `<text x="50" y="30" font-size="12" fill="#7a8499" font-family="${FUENTE}">PROYECTOS</text>
-    <text x="510" y="30" font-size="12" fill="#7a8499" font-family="${FUENTE}">ETIQUETAS (herramientas, temas)</text>`;
-  const vacio = ets.length ? "" : `<text x="510" y="${H / 2}" font-size="13" fill="#7a8499" font-family="${FUENTE}">Agrega etiquetas a tus bloques</text>`;
-  return { W, H, cuerpo: titulos + lineas + nodos + vacio };
+  const W = margen * 2 + estado.proyectos.length * ancho + Math.max(0, estado.proyectos.length - 1) * separacion;
+  const leyenda = `<text x="${margen}" y="36" font-size="18" font-weight="700" fill="#1f2533" font-family="${FUENTE}">Relaciones por proyecto</text>
+    <text x="${margen}" y="56" font-size="12" fill="#5d667a" font-family="${FUENTE}">Cada columna: proyecto → etiquetas → bloques. Los puntos de color marcan otros proyectos que usan la misma etiqueta.</text>`;
+  return { W, H: alto, cuerpo: leyenda + cuerpo };
 }
 function pintarMapa() {
   const { W, H, cuerpo } = svgMapa(true);
   $("#principal").innerHTML = `<div class="mapa">
     <h1>Relaciones</h1>
-    <p class="sub">Qué proyectos comparten herramientas, temas o recursos, según las etiquetas de sus bloques.
+    <p class="sub">Qué herramientas, temas o recursos usa cada proyecto, según las etiquetas de sus bloques.
       <button class="boton secundario" id="exportar-mapa">Exportar PNG</button></p>
-    <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${cuerpo}</svg></div>`;
+    <div class="mapa-scroll"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${cuerpo}</svg></div></div>`;
   $("#exportar-mapa").onclick = () => descargarPNG(`<rect width="${W}" height="${H}" fill="#ffffff"/>${cuerpo}`, W, H, "relaciones.png");
 }
 

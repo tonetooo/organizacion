@@ -381,44 +381,96 @@ def exportar_columnas(proyectos, salida):
     return ruta
 
 
-# ---------- Relaciones ----------
+# ---------- Relaciones (un árbol por proyecto, en columnas) ----------
 def exportar_relaciones(proyectos, salida):
-    etiquetas = {}
+    ancho, sep, m, arriba = 240, 22, 30, 70
+    usos = {}
     for p in proyectos:
         for b in p["bloques"]:
             for et in b.get("etiquetas") or []:
-                etiquetas.setdefault(et, set()).add(p["id"])
-    ets = sorted(etiquetas.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-    filas = max(len(proyectos), len(ets), 1)
-    W, H = 760, 60 + filas * 56
+                usos.setdefault(et, set()).add(p["id"])
+    por_id = {p["id"]: p for p in proyectos}
+
+    def ramas_de(p):
+        grupos = {}
+        for b in p["bloques"]:
+            for et in b.get("etiquetas") or []:
+                grupos.setdefault(et, []).append(b)
+        ramas = sorted(grupos.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        sueltos = [b for b in p["bloques"] if not b.get("etiquetas")]
+        if sueltos:
+            ramas.append((None, sueltos))  # rama "sin etiqueta"
+        return ramas
+
+    # Primero calcula el alto necesario.
+    def alto_columna(p):
+        y = arriba + 38
+        ramas = ramas_de(p)
+        if not ramas:
+            return y + 44
+        for et, bloques in ramas:
+            y += 18 + 26
+            if et is not None and any(i != p["id"] for i in usos.get(et, ())):
+                y += 18
+            y += 18 * len(bloques)
+        return y
+
+    H = int(max([alto_columna(p) for p in proyectos] + [170]) + 30)
+    W = int(m * 2 + len(proyectos) * ancho + max(0, len(proyectos) - 1) * sep)
     img = Image.new("RGB", (S(W), S(H)), "white")
     d = ImageDraw.Draw(img)
-
-    def y_p(i):
-        return 50 + i * ((H - 70) / max(len(proyectos), 1)) + 20
-
-    def y_e(i):
-        return 50 + i * ((H - 70) / max(len(ets), 1)) + 20
-
-    idx = {p["id"]: i for i, p in enumerate(proyectos)}
-    texto(d, 50, 30, "PROYECTOS", 12, GRIS_CLARO)
-    texto(d, 510, 30, "ETIQUETAS (herramientas, temas)", 12, GRIS_CLARO)
-    for j, (et, ids) in enumerate(ets):
-        for pid in ids:
-            i = idx[pid]
-            d.line([(S(x), S(y)) for x, y in bezier((250, y_p(i)), (510, y_e(j)))],
-                   fill=proyectos[i]["color"], width=S(2), joint="curve")
-    for j, (et, ids) in enumerate(ets):
-        y = y_e(j)
-        d.rounded_rectangle([S(510), S(y - 15), S(710), S(y + 15)], radius=S(15), fill="#edf0f6", outline="#c9d1e0", width=S(1))
-        texto(d, 610, y + 5, recortar(f"{et} ({len(ids)})", 13, 186), 13, ancla="ms")
+    texto(d, m, 36, "Relaciones por proyecto", 18, negrita=True)
+    texto(d, m, 56, "Cada columna: proyecto → etiquetas → bloques. Los puntos de color marcan otros proyectos que usan la misma etiqueta.", 12, GRIS)
+    linea_rama, linea_hoja = "#b8c0d2", "#d5dbe7"
     for i, p in enumerate(proyectos):
-        y = y_p(i)
-        d.rounded_rectangle([S(50), S(y - 18), S(250), S(y + 18)], radius=S(8), fill="white", outline=p["color"], width=S(2))
-        d.rounded_rectangle([S(50), S(y - 18), S(58), S(y + 18)], radius=S(4), fill=p["color"])
-        texto(d, 68, y + 5, recortar(p.get("nombre", p["id"]), 14, 176, True), 14, negrita=True)
-    if not ets:
-        texto(d, 510, H / 2, "Agrega etiquetas a tus bloques", 13, GRIS_CLARO)
+        x = m + i * (ancho + sep)
+        tronco = x + 16
+        y = arriba
+        ramas = ramas_de(p)
+        # Tronco primero, para que quede detrás.
+        if ramas:
+            yy, ultima = arriba + 38, arriba + 38
+            for et, bloques in ramas:
+                yy += 18
+                ultima = yy + 13
+                yy += 26 + (18 if et is not None and any(k != p["id"] for k in usos.get(et, ())) else 0) + 18 * len(bloques)
+            d.line([S(tronco), S(arriba + 38), S(tronco), S(ultima)], fill=linea_rama, width=S(2))
+        d.rounded_rectangle([S(x), S(y), S(x + ancho), S(y + 38)], radius=S(8), fill=p["color"])
+        texto(d, x + 12, y + 24, recortar(p.get("nombre", p["id"]), 14, ancho - 24, True), 14, "#ffffff", negrita=True)
+        y += 38
+        if not ramas:
+            texto(d, x + 12, y + 28, "Sin etiquetas todavía", 12, GRIS_CLARO)
+        for et, bloques in ramas:
+            y += 18
+            otros = [] if et is None else [por_id[k] for k in sorted(usos.get(et, ())) if k != p["id"] and k in por_id]
+            medio = y + 13
+            d.line([S(tronco), S(medio), S(x + 30), S(medio)], fill=linea_rama, width=S(2))
+            d.rounded_rectangle([S(x + 30), S(y), S(x + ancho), S(y + 26)], radius=S(13),
+                                fill="white" if et is None else "#edf0f6",
+                                outline="#7a8499" if otros else "#c9d1e0", width=S(1))
+            if et is None:
+                texto(d, x + 42, y + 17, "Sin etiqueta", 13, GRIS)
+            else:
+                texto(d, x + 42, y + 17, recortar(et, 13, ancho - 60 - 13 * len(otros), True), 13, negrita=True)
+            for k, o in enumerate(otros):
+                cx = x + ancho - 14 - k * 13
+                d.ellipse([S(cx - 5), S(medio - 5), S(cx + 5), S(medio + 5)], fill=o["color"])
+            y += 26
+            if otros:
+                tambien = "también en: " + ", ".join(o.get("nombre", o["id"]) for o in otros)
+                texto(d, x + 42, y + 14, recortar(tambien, 11, ancho - 46), 11, GRIS)
+                y += 18
+            sub, inicio = x + 46, y
+            for b in bloques:
+                y += 18
+                d.line([S(sub), S(y - 4), S(sub + 10), S(y - 4)], fill=linea_hoja, width=3)
+                hecho = b.get("estado") == "hecho"
+                t = recortar(b.get("titulo", ""), 11, ancho - 64)
+                texto(d, sub + 14, y, t, 11, GRIS_CLARO if hecho else "#3b4457")
+                if hecho:
+                    d.line([S(sub + 14), S(y - 4), S(sub + 14 + largo_texto(t, 11)), S(y - 4)], fill=GRIS_CLARO, width=S(1))
+            if bloques:
+                d.line([S(sub), S(inicio), S(sub), S(y - 4)], fill=linea_hoja, width=3)
     ruta = salida / "relaciones.png"
     img.save(ruta)
     return ruta
