@@ -14,7 +14,8 @@
       "fecha": "",
       "etiquetas": [
         "Rust",
-        "Python"
+        "Python",
+        "Blood"
       ],
       "x": 60,
       "y": 40
@@ -26,7 +27,9 @@
       "estado": "pendiente",
       "notas": "",
       "fecha": "",
-      "etiquetas": [],
+      "etiquetas": [
+        "Rattle"
+      ],
       "x": 60,
       "y": 190
     },
