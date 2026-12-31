@@ -1,0 +1,72 @@
+{
+  "id": "casa",
+  "nombre": "Casa",
+  "orden": 1,
+  "color": "#0ea5b7",
+  "descripcion": "Arreglos y proyectos de la casa.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Arreglar invernadero",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 380,
+      "y": 40
+    },
+    {
+      "id": "b2",
+      "titulo": "Determinar los materiales para arreglar el invernadero",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 40,
+      "padre": "b1"
+    },
+    {
+      "id": "b3",
+      "titulo": "Comprar perillas para mis cajones",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 190
+    },
+    {
+      "id": "b4",
+      "titulo": "Cambiar la malla de mi ventana",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 310
+    },
+    {
+      "id": "b5",
+      "titulo": "Proyecto de alimentación híbrida solar en la casa de mi papá",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 430
+    }
+  ],
+  "conexiones": [
+    {
+      "desde": "b2",
+      "hacia": "b1",
+      "texto": ""
+    }
+  ]
+}

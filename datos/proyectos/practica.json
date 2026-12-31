@@ -1,7 +1,7 @@
 {
   "id": "practica",
   "nombre": "Práctica profesional",
-  "orden": 2,
+  "orden": 11,
   "color": "#22a06b",
   "descripcion": "Ejemplo para completar: conseguir la práctica.",
   "bloques": [
