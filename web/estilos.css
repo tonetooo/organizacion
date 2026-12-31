@@ -106,7 +106,8 @@ svg.lienzo [data-conexion] { cursor: pointer; }
 .mapa { padding: 22px; }
 .mapa h1 { font-size: 20px; margin: 0 0 4px; }
 .mapa .sub { color: #5d667a; margin: 0 0 16px; font-size: 14px; }
-.mapa svg { background: #fff; border: 1px solid #e1e5ee; border-radius: 10px; max-width: 100%; height: auto; }
+.mapa-scroll { overflow-x: auto; }
+.mapa svg { background: #fff; border: 1px solid #e1e5ee; border-radius: 10px; display: block; }
 .mapa [data-ir] { cursor: pointer; }
 
 /* Columnas */
