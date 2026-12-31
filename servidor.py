@@ -5,14 +5,16 @@ Sirve la app web (carpeta web/) y guarda cada proyecto como un archivo JSON
 en datos/proyectos/. Solo usa la biblioteca estándar de Python.
 
 Uso:
-    python servidor.py            # abre http://localhost:8000
+    python servidor.py            # abre http://127.0.0.1:8000
     python servidor.py --puerto 8080 --sin-navegador
 """
 
 import argparse
+import errno
 import json
 import os
 import re
+import sys
 import tempfile
 import threading
 import webbrowser
@@ -161,16 +163,38 @@ class Manejador(SimpleHTTPRequestHandler):
         return self._json(HTTPStatus.OK, {"ok": True})
 
 
+def crear_servidor(puerto_inicial: int):
+    """Abre el servidor en el primer puerto libre desde puerto_inicial."""
+    for puerto in range(puerto_inicial, puerto_inicial + 20):
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", puerto), Manejador), puerto
+        except OSError as error:
+            if error.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", -1), 10048, 10013):
+                print(f"El puerto {puerto} está ocupado, pruebo el siguiente…")
+                continue
+            raise
+    raise SystemExit(f"No encontré un puerto libre entre {puerto_inicial} y {puerto_inicial + 19}.")
+
+
 def main():
+    if sys.version_info < (3, 8):
+        raise SystemExit("Necesitas Python 3.8 o más nuevo. Descárgalo en https://www.python.org/downloads/")
+    if not (WEB / "index.html").exists():
+        raise SystemExit(f"No encuentro la app en {WEB}. Corre este archivo desde la carpeta del repositorio.")
+
     parser = argparse.ArgumentParser(description="Organizador de proyectos local")
     parser.add_argument("--puerto", type=int, default=8000)
     parser.add_argument("--sin-navegador", action="store_true")
     args = parser.parse_args()
 
-    servidor = ThreadingHTTPServer(("127.0.0.1", args.puerto), Manejador)
-    url = f"http://localhost:{args.puerto}"
-    print(f"Organizador corriendo en {url}  (Ctrl+C para detener)")
-    print(f"Tus datos se guardan en {PROYECTOS}")
+    servidor, puerto = crear_servidor(args.puerto)
+    # 127.0.0.1 en vez de "localhost": en algunos equipos "localhost" apunta a IPv6 y no responde.
+    url = f"http://127.0.0.1:{puerto}"
+    print("")
+    print(f"  Organizador corriendo en  {url}")
+    print("  Deja esta ventana abierta mientras lo usas. Ctrl+C para detenerlo.")
+    print(f"  Tus datos se guardan en  {PROYECTOS}")
+    print("", flush=True)
     if not args.sin_navegador:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

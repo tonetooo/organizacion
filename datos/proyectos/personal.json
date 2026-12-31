@@ -1,0 +1,32 @@
+{
+  "id": "personal",
+  "nombre": "Personal",
+  "orden": 5,
+  "color": "#d6455d",
+  "descripcion": "Hábitos y cosas personales.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Tomar creatina todos los días",
+      "tipo": "habito",
+      "estado": "pendiente",
+      "notas": "Hábito diario.",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 40
+    },
+    {
+      "id": "b2",
+      "titulo": "Wax jeans",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 160
+    }
+  ],
+  "conexiones": []
+}

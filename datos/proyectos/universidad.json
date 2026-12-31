@@ -1,0 +1,43 @@
+{
+  "id": "universidad",
+  "nombre": "Universidad",
+  "orden": 2,
+  "color": "#4f7cff",
+  "descripcion": "Ramos, avance de la carrera y prácticas.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Inscribir ramos",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 40
+    },
+    {
+      "id": "b2",
+      "titulo": "Ver cuántos ramos me faltan para salir",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 160
+    },
+    {
+      "id": "b3",
+      "titulo": "Hacer todos los procesos para validar la segunda práctica",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 280
+    }
+  ],
+  "conexiones": []
+}

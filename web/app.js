@@ -15,13 +15,14 @@ const TIPOS = {
   "hito": { nombre: "Hito", fondo: "#eef3ff", borde: "#4f7cff" },
   "recurso": { nombre: "Recurso", fondo: "#f1faf5", borde: "#6cc39a" },
   "idea": { nombre: "Idea", fondo: "#fff8e6", borde: "#e5b84a" },
+  "habito": { nombre: "Hábito", fondo: "#f6f0ff", borde: "#9b7ae0" },
 };
 const FUENTE = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
 
 // ---------- Estado de la app ----------
 const estado = {
   proyectos: [],
-  vista: "tablero",          // "tablero" | "mapa" | "proyecto"
+  vista: "columnas",         // "columnas" | "tablero" | "mapa" | "proyecto"
   actual: null,              // id del proyecto abierto
   seleccion: null,           // {tipo: "bloque"|"conexion", id}
   camara: {},                // por proyecto: {x, y, k}
@@ -186,19 +187,20 @@ function listos(p) {
 }
 
 // ---------- Navegación ----------
-function ir(vista, id = null) {
+function ir(vista, id = null, seleccion = null) {
   estado.vista = vista;
   estado.actual = id;
-  estado.seleccion = null;
-  location.hash = vista === "proyecto" ? `#/proyecto/${id}` : `#/${vista}`;
+  estado.seleccion = seleccion;
+  const hash = vista === "proyecto" ? `#/proyecto/${id}` : `#/${vista}`;
+  if (location.hash !== hash) { estado.ignorarHash = true; location.hash = hash; }
   pintar();
 }
 function leerRuta() {
   const [, vista, id] = location.hash.split("/");
   if (vista === "proyecto" && estado.proyectos.some((p) => p.id === id)) {
     estado.vista = "proyecto"; estado.actual = id;
-  } else if (vista === "mapa") { estado.vista = "mapa"; estado.actual = null; }
-  else { estado.vista = "tablero"; estado.actual = null; }
+  } else if (vista === "mapa" || vista === "tablero") { estado.vista = vista; estado.actual = null; }
+  else { estado.vista = "columnas"; estado.actual = null; }
 }
 
 function pintarLateral() {
@@ -212,8 +214,64 @@ function pintar() {
   pintarLateral();
   if (estado.vista === "proyecto" && proyectoActual()) pintarLienzo();
   else if (estado.vista === "mapa") pintarMapa();
-  else pintarTablero();
+  else if (estado.vista === "tablero") pintarTablero();
+  else pintarColumnas();
   pintarPanel();
+}
+
+// ---------- Vista: columnas (un tema por columna, en paralelo) ----------
+const SIGUIENTE_ESTADO = { "pendiente": "en-curso", "en-curso": "hecho", "hecho": "pendiente" };
+
+function arbol(p) {
+  // Bloques de primer nivel con sus subelementos debajo (padre → hijos).
+  const ids = new Set(p.bloques.map((b) => b.id));
+  const hijos = {};
+  for (const b of p.bloques) if (b.padre && ids.has(b.padre) && b.padre !== b.id) (hijos[b.padre] ||= []).push(b);
+  const orden = (a, b) => a.y - b.y || a.x - b.x;
+  const salida = [];
+  const visitar = (b, nivel, vistos) => {
+    if (vistos.has(b.id)) return;
+    vistos.add(b.id);
+    salida.push({ b, nivel });
+    (hijos[b.id] || []).sort(orden).forEach((h) => visitar(h, nivel + 1, vistos));
+  };
+  const vistos = new Set();
+  p.bloques.filter((b) => !b.padre || !ids.has(b.padre)).sort(orden).forEach((b) => visitar(b, 0, vistos));
+  p.bloques.filter((b) => !vistos.has(b.id)).forEach((b) => visitar(b, 0, vistos)); // por si hay ciclos
+  return salida;
+}
+
+function pintarColumnas() {
+  const tarjeta = (p, { b, nivel }) => {
+    const e = ESTADOS[b.estado] || ESTADOS.pendiente;
+    const t = TIPOS[b.tipo] || TIPOS.tarea;
+    return `<div class="item ${b.estado === "hecho" ? "hecho" : ""}" style="margin-left:${nivel * 18}px">
+      <button class="check" data-ciclar="${esc(p.id)}|${esc(b.id)}" title="Cambiar estado (${e.nombre})" style="border-color:${e.color};background:${b.estado === "hecho" ? e.color : b.estado === "en-curso" ? e.color + "33" : "#fff"}">${b.estado === "hecho" ? "✓" : ""}</button>
+      <div class="item-texto" data-abrir="${esc(p.id)}|${esc(b.id)}">
+        <div>${nivel ? "↳ " : ""}${esc(b.titulo)}</div>
+        <div class="item-meta">${b.tipo !== "tarea" ? `<span>${esc(t.nombre)}</span>` : ""}${b.fecha ? `<span>${esc(b.fecha)}</span>` : ""}${(b.etiquetas || []).map((x) => `<span>${esc(x)}</span>`).join("")}</div>
+      </div></div>`;
+  };
+  $("#principal").innerHTML = `<div class="columnas-envoltura">
+    <div class="columnas-cabecera"><h1>Columnas</h1>
+      <p class="sub">Cada columna es un tema. Marca el círculo para cambiar el estado; clic en el texto para abrir su flujo.</p></div>
+    <div class="columnas">${estado.proyectos.map((p) => {
+      const pend = p.bloques.filter((b) => b.estado !== "hecho").length;
+      return `<section class="columna" style="--color:${esc(p.color)}">
+        <header data-ir="${esc(p.id)}"><span>${esc(p.nombre)}${p.ejemplo ? '<span class="etiqueta-ejemplo">ejemplo</span>' : ""}</span><small>${pend} pendientes</small></header>
+        <div class="items">${arbol(p).map((x) => tarjeta(p, x)).join("") || '<div class="vacio">Sin pendientes</div>'}</div>
+        <button class="agregar-item" data-agregar="${esc(p.id)}">+ Agregar</button>
+      </section>`;
+    }).join("")}</div></div>`;
+}
+
+async function agregarDesdeColumna(p) {
+  const titulo = prompt(`Nuevo pendiente en "${p.nombre}":`);
+  if (!titulo) return;
+  const y = p.bloques.length ? Math.max(...p.bloques.map((b) => b.y + altoBloque(b))) + 40 : 40;
+  p.bloques.push({ id: nuevoId(p), titulo, tipo: "tarea", estado: "pendiente", notas: "", fecha: "", etiquetas: [], x: 60, y });
+  guardarLuego(p);
+  pintarColumnas();
 }
 
 // ---------- Vista: tablero ----------
@@ -518,6 +576,9 @@ function pintarPanel(enfocar = false) {
       <label>Título</label><textarea id="f-titulo" rows="2">${esc(b.titulo)}</textarea>
       <label>Tipo</label><select id="f-tipo">${opciones(TIPOS, b.tipo)}</select>
       <label>Estado</label><select id="f-estado">${opciones(ESTADOS, b.estado)}</select>
+      <label>Dentro de (opcional)</label><select id="f-padre"><option value="">Ninguno: es un tema propio</option>${
+        p.bloques.filter((x) => x.id !== b.id && x.padre !== b.id).map((x) => `<option value="${esc(x.id)}" ${x.id === b.padre ? "selected" : ""}>${esc(x.titulo)}</option>`).join("")}</select>
+      <div class="ayuda">Si es un subelemento de otro bloque, en Columnas aparece debajo de él.</div>
       <label>Fecha (opcional)</label><input id="f-fecha" type="date" value="${esc(b.fecha)}">
       <label>Etiquetas</label><input id="f-etiquetas" value="${esc((b.etiquetas || []).join(", "))}">
       <div class="ayuda">Separadas por comas: herramientas, temas o recursos. Las verás en Relaciones.</div>
@@ -528,6 +589,7 @@ function pintarPanel(enfocar = false) {
     $("#f-tipo").onchange = (e) => cambiar("tipo", e.target.value);
     $("#f-estado").onchange = (e) => cambiar("estado", e.target.value);
     $("#f-fecha").onchange = (e) => cambiar("fecha", e.target.value);
+    $("#f-padre").onchange = (e) => { if (e.target.value) b.padre = e.target.value; else delete b.padre; guardarLuego(p); };
     $("#f-etiquetas").oninput = (e) => cambiar("etiquetas", e.target.value.split(",").map((x) => x.trim()).filter(Boolean));
     $("#f-notas").oninput = (e) => cambiar("notas", e.target.value);
     $("#f-borrar").onclick = () => borrarSeleccion();
@@ -559,7 +621,7 @@ function pintarPanel(enfocar = false) {
       if (!confirm(`¿Eliminar "${p.nombre}"? Se borra su archivo (si usas git, puedes recuperarlo).`)) return;
       await api("DELETE", `/api/proyectos/${p.id}`);
       estado.proyectos = estado.proyectos.filter((x) => x.id !== p.id);
-      ir("tablero");
+      ir("columnas");
     };
   }
 }
@@ -570,6 +632,7 @@ function borrarSeleccion() {
   if (s.tipo === "bloque") {
     p.bloques = p.bloques.filter((b) => b.id !== s.id);
     p.conexiones = p.conexiones.filter((c) => c.desde !== s.id && c.hacia !== s.id);
+    p.bloques.forEach((b) => { if (b.padre === s.id) delete b.padre; });
   } else if (s.tipo === "conexion") {
     p.conexiones.splice(s.id, 1);
   } else return;
@@ -586,6 +649,17 @@ document.addEventListener("keydown", (ev) => {
 });
 
 document.addEventListener("click", (ev) => {
+  const ciclar = ev.target.closest("[data-ciclar]");
+  if (ciclar) {
+    const [pid, bid] = ciclar.dataset.ciclar.split("|");
+    const p = estado.proyectos.find((x) => x.id === pid), b = p?.bloques.find((x) => x.id === bid);
+    if (b) { b.estado = SIGUIENTE_ESTADO[b.estado] || "en-curso"; guardarLuego(p); pintarColumnas(); }
+    return;
+  }
+  const abrir = ev.target.closest("[data-abrir]");
+  if (abrir) { const [pid, bid] = abrir.dataset.abrir.split("|"); ir("proyecto", pid, { tipo: "bloque", id: bid }); return; }
+  const agregar = ev.target.closest("[data-agregar]");
+  if (agregar) { const p = estado.proyectos.find((x) => x.id === agregar.dataset.agregar); if (p) agregarDesdeColumna(p); return; }
   const destino = ev.target.closest("[data-ir]");
   if (destino) ir("proyecto", destino.dataset.ir);
   const li = ev.target.closest("#lista-proyectos li");
@@ -605,7 +679,10 @@ $("#nuevo-proyecto").onclick = async () => {
   ir("proyecto", p.id);
 };
 
-window.addEventListener("hashchange", () => { leerRuta(); estado.seleccion = null; pintar(); });
+window.addEventListener("hashchange", () => {
+  if (estado.ignorarHash) { estado.ignorarHash = false; return; }
+  leerRuta(); estado.seleccion = null; pintar();
+});
 
 (async function iniciar() {
   try {

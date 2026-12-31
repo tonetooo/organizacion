@@ -1,7 +1,7 @@
 {
   "id": "hermes",
   "nombre": "Proyecto HERMES",
-  "orden": 3,
+  "orden": 12,
   "color": "#e5a000",
   "descripcion": "Ejemplo para completar: la placa y el servidor del nodo.",
   "bloques": [

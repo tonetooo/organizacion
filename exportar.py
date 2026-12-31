@@ -2,6 +2,7 @@
 """Exporta imágenes PNG de tus proyectos sin abrir el navegador.
 
 Genera en la carpeta imagenes/:
+  - columnas.png             un tema por columna con sus pendientes
   - tablero.png              resumen de todos los proyectos
   - relaciones.png           proyectos conectados por etiquetas
   - flujo-<proyecto>.png     el lienzo de bloques de cada proyecto
@@ -36,6 +37,7 @@ TIPOS = {
     "hito": ("Hito", "#eef3ff", "#4f7cff"),
     "recurso": ("Recurso", "#f1faf5", "#6cc39a"),
     "idea": ("Idea", "#fff8e6", "#e5b84a"),
+    "habito": ("Hábito", "#f6f0ff", "#9b7ae0"),
 }
 TEXTO = "#1f2533"
 GRIS = "#5d667a"
@@ -165,9 +167,9 @@ def dibujar_bloque(d, b, ox, oy):
     lineas = envolver(b.get("titulo"))
     for i, linea in enumerate(lineas):
         ly = y + 48 + i * 18
-        texto(d, x + 14, ly, linea, 14, GRIS_CLARO if hecho else TEXTO, negrita=True)
+        texto(d, x + 14, ly, linea, 13, GRIS_CLARO if hecho else TEXTO, negrita=True)
         if hecho:
-            w = largo_texto(linea, 14, True)
+            w = largo_texto(linea, 13, True)
             d.line([S(x + 14), S(ly - 5), S(x + 14 + w), S(ly - 5)], fill=GRIS_CLARO, width=S(1))
     ex, ey = x + 14, y + 48 + len(lineas) * 18 - 4
     for et in (b.get("etiquetas") or [])[:3]:
@@ -281,6 +283,104 @@ def exportar_tablero(proyectos, salida):
     return ruta
 
 
+# ---------- Columnas ----------
+def arbol(p):
+    ids = {b["id"] for b in p["bloques"]}
+    hijos = {}
+    for b in p["bloques"]:
+        if b.get("padre") in ids and b.get("padre") != b["id"]:
+            hijos.setdefault(b["padre"], []).append(b)
+    salida, vistos = [], set()
+
+    def visitar(b, nivel):
+        if b["id"] in vistos:
+            return
+        vistos.add(b["id"])
+        salida.append((b, nivel))
+        for h in sorted(hijos.get(b["id"], []), key=lambda x: (x["y"], x["x"])):
+            visitar(h, nivel + 1)
+
+    for b in sorted((b for b in p["bloques"] if b.get("padre") not in ids), key=lambda x: (x["y"], x["x"])):
+        visitar(b, 0)
+    for b in p["bloques"]:
+        visitar(b, 0)
+    return salida
+
+
+def envolver_px(t, tam, ancho, negrita=False):
+    lineas, linea = [], ""
+    for palabra in str(t).split():
+        prueba = (linea + " " + palabra).strip()
+        if largo_texto(prueba, tam, negrita) <= ancho:
+            linea = prueba
+        else:
+            if linea:
+                lineas.append(linea)
+            linea = recortar(palabra, tam, ancho, negrita)
+    if linea:
+        lineas.append(linea)
+    return lineas or [""]
+
+
+def exportar_columnas(proyectos, salida):
+    cw, gap, m, pad = 250, 14, 30, 8
+    col_items = []
+    for p in proyectos:
+        items = []
+        for b, nivel in arbol(p):
+            ancho_texto = cw - 2 * pad - 38 - nivel * 16
+            prefijo = "↳ " if nivel else ""
+            lineas = envolver_px(prefijo + b.get("titulo", ""), 12, ancho_texto)
+            meta = []
+            if b.get("tipo") not in (None, "tarea"):
+                meta.append(TIPOS.get(b["tipo"], TIPOS["tarea"])[0])
+            if b.get("fecha"):
+                meta.append(b["fecha"])
+            alto = 16 + len(lineas) * 16 + (20 if meta else 0)
+            items.append((b, nivel, lineas, meta, alto))
+        col_items.append(items)
+    alto_col = [52 + sum(i[4] + 6 for i in items) + (30 if not items else 0) + 8 for items in col_items]
+    W = 2 * m + len(proyectos) * cw + max(0, len(proyectos) - 1) * gap
+    H = 90 + max(alto_col + [100]) + m
+    img = Image.new("RGB", (S(W), S(H)), "#f4f6fa")
+    d = ImageDraw.Draw(img)
+    texto(d, m, 42, "Pendientes por tema", 20, negrita=True)
+    texto(d, m, 64, "Cada columna es un tema; los subelementos van debajo de su tema", 12, GRIS)
+    for k, (p, items) in enumerate(zip(proyectos, col_items)):
+        x, y = m + k * (cw + gap), 84
+        d.rounded_rectangle([S(x), S(y), S(x + cw), S(y + alto_col[k])], radius=S(10), fill="#eceff5")
+        d.rounded_rectangle([S(x), S(y), S(x + cw), S(y + 5)], radius=S(3), fill=p["color"])
+        texto(d, x + 12, y + 30, recortar(p.get("nombre", p["id"]), 14, cw - 110, True), 14, negrita=True)
+        pend = sum(1 for b in p["bloques"] if b.get("estado") != "hecho")
+        texto(d, x + cw - 12, y + 30, f"{pend} pendientes", 11, GRIS, ancla="rs")
+        iy = y + 46
+        if not items:
+            texto(d, x + 14, iy + 20, "Sin pendientes", 12, GRIS_CLARO)
+        for b, nivel, lineas, meta, alto in items:
+            ix = x + pad + nivel * 16
+            d.rounded_rectangle([S(ix), S(iy), S(x + cw - pad), S(iy + alto)], radius=S(7), fill="white", outline="#e1e5ee", width=S(1))
+            _, color = ESTADOS.get(b.get("estado"), ESTADOS["pendiente"])
+            hecho = b.get("estado") == "hecho"
+            cx, cy = ix + 18, iy + 16
+            d.ellipse([S(cx - 8), S(cy - 8), S(cx + 8), S(cy + 8)], outline=color, width=S(2), fill=color if hecho else "white")
+            for j, linea in enumerate(lineas):
+                ly = iy + 21 + j * 16
+                texto(d, ix + 34, ly, linea, 12, GRIS_CLARO if hecho else TEXTO)
+                if hecho:
+                    d.line([S(ix + 34), S(ly - 4), S(ix + 34 + largo_texto(linea, 12)), S(ly - 4)], fill=GRIS_CLARO, width=S(1))
+            mx = ix + 34
+            for t in meta:
+                w = largo_texto(t, 10) + 10
+                my = iy + 12 + len(lineas) * 16
+                d.rounded_rectangle([S(mx), S(my), S(mx + w), S(my + 15)], radius=S(7), fill="#edf0f6")
+                texto(d, mx + w / 2, my + 11, t, 10, "#4a5468", ancla="ms")
+                mx += w + 4
+            iy += alto + 6
+    ruta = salida / "columnas.png"
+    img.save(ruta)
+    return ruta
+
+
 # ---------- Relaciones ----------
 def exportar_relaciones(proyectos, salida):
     etiquetas = {}
@@ -340,6 +440,7 @@ def main():
             raise SystemExit(f"No encontré datos/proyectos/{args.proyecto}.json")
         hechas.append(exportar_proyecto(elegidos[0], salida))
     else:
+        hechas.append(exportar_columnas(proyectos, salida))
         hechas.append(exportar_tablero(proyectos, salida))
         hechas.append(exportar_relaciones(proyectos, salida))
         hechas += [exportar_proyecto(p, salida) for p in proyectos]

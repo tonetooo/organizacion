@@ -1,0 +1,46 @@
+{
+  "id": "programacion",
+  "nombre": "Programación",
+  "orden": 4,
+  "color": "#22a06b",
+  "descripcion": "Scripts, herramientas y firmware.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Hacer scripts para todos los web browsers en Rust, Python o Blood",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [
+        "Rust",
+        "Python"
+      ],
+      "x": 60,
+      "y": 40
+    },
+    {
+      "id": "b2",
+      "titulo": "Implementar Rattle en mis códigos",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 190
+    },
+    {
+      "id": "b3",
+      "titulo": "Revisar firmware y validarlo",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 310
+    }
+  ],
+  "conexiones": []
+}

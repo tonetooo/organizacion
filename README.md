@@ -8,10 +8,14 @@ con qué herramientas o temas se relaciona cada uno.
 Todo se guarda en archivos JSON dentro de este repositorio, así que puedes
 versionarlo con git, y hay un script que genera imágenes PNG de tus planes.
 
-![Tablero](imagenes/tablero.png)
+![Columnas](imagenes/columnas.png)
 
 ## Qué tiene
 
+- **Columnas**: cada tema (Casa, Universidad, Trámites…) es una columna con sus
+  pendientes, uno al lado del otro. Los subelementos aparecen debajo de su tema.
+  Haz clic en el círculo para pasar un pendiente a *en curso* y luego a *hecho*,
+  y en **+ Agregar** para sumar uno nuevo.
 - **Tablero**: todos tus proyectos con su avance, lo que está *listo para
   empezar* (bloques cuyos pasos previos ya están hechos) y lo que tiene fecha.
 - **Lienzo por proyecto**: crea, mueve y conecta bloques. Cada bloque tiene
@@ -42,15 +46,29 @@ En Windows, si `python` no funciona, usa `py` en su lugar.
 
 ## Abrir la app
 
-```bash
-python servidor.py
-```
+La app solo funciona mientras el servidor está corriendo en tu computador.
 
-Se abre sola en el navegador en <http://localhost:8000>. Para detenerla,
-presiona `Ctrl+C` en la terminal.
+- **Windows:** doble clic en `iniciar.bat`.
+- **Mac o Linux:** en una terminal, dentro de la carpeta, corre `./iniciar.sh`.
+- O en cualquier sistema: `python servidor.py` (en Windows también `py servidor.py`).
 
-Opciones: `python servidor.py --puerto 8080` para usar otro puerto, y
-`--sin-navegador` para que no abra el navegador.
+Se abre sola en el navegador en <http://127.0.0.1:8000>. Deja la ventana de la
+terminal abierta mientras la usas; para detenerla, presiona `Ctrl+C`.
+
+Si el puerto 8000 está ocupado, usa el siguiente libre (8001, 8002…) y te
+muestra en la terminal la dirección exacta. Opciones:
+`python servidor.py --puerto 8080` para elegir el puerto, y `--sin-navegador`
+para que no abra el navegador.
+
+### Si la página no responde
+
+1. Revisa que la terminal diga *Organizador corriendo en …* y abre esa misma
+   dirección. Si cerraste esa ventana, el servidor se detuvo.
+2. Usa `http://127.0.0.1:8000` en vez de `localhost:8000`.
+3. Si la terminal muestra un error, revisa que tengas Python 3.8 o más nuevo
+   (`python --version`) y que estés dentro de la carpeta del repositorio.
+4. La dirección solo funciona en el mismo computador donde corre el servidor,
+   no desde el teléfono.
 
 ## Cómo se usa el lienzo
 
@@ -88,7 +106,8 @@ Cada proyecto es un archivo en `datos/proyectos/`, por ejemplo
 }
 ```
 
-- `tipo`: `tarea`, `hito`, `recurso` o `idea`.
+- `tipo`: `tarea`, `hito`, `recurso`, `idea` o `habito`.
+- `padre` (opcional): el `id` del bloque del que es subelemento.
 - `estado`: `pendiente`, `en-curso` o `hecho`.
 - `fecha`: vacía o con formato `AAAA-MM-DD`.
 
@@ -96,14 +115,15 @@ Puedes editar estos archivos a mano (o pedirle a Claude que los edite) y
 recargar la página. Para crear un proyecto nuevo, usa **+ Nuevo proyecto** en
 la app o copia uno de estos archivos con otro nombre.
 
-Los cuatro proyectos que vienen están marcados como **ejemplo**: sus pasos son
+Los temas Casa, Universidad, Trámites, Programación y Personal tienen tus
+pendientes. Los cuatro proyectos que vienen después están marcados como **ejemplo**: sus pasos son
 genéricos y no tienen fechas. Cámbialos por los tuyos y desmarca *ejemplo* en
 **Ajustes del proyecto**.
 
 ## Exportar imágenes
 
 ```bash
-python exportar.py                     # tablero, relaciones y un flujo por proyecto
+python exportar.py                     # columnas, tablero, relaciones y un flujo por proyecto
 python exportar.py --proyecto hermes   # solo un proyecto
 ```
 
@@ -112,6 +132,8 @@ Las imágenes quedan en `imagenes/`.
 ## Archivos
 
 ```
+iniciar.bat           abre la app con doble clic en Windows
+iniciar.sh            abre la app en Mac o Linux
 servidor.py           servidor local (solo biblioteca estándar de Python)
 exportar.py           genera las imágenes PNG (usa Pillow)
 web/                  la app: index.html, app.js, estilos.css

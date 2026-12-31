@@ -1,0 +1,50 @@
+{
+  "id": "tramites",
+  "nombre": "Trámites",
+  "orden": 3,
+  "color": "#8b5cf6",
+  "descripcion": "Licencia de conducir y carnet.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Sacar la licencia de conducir",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 380,
+      "y": 40
+    },
+    {
+      "id": "b2",
+      "titulo": "Buscar curso o aprender por mi cuenta",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 40,
+      "padre": "b1"
+    },
+    {
+      "id": "b3",
+      "titulo": "Retirar el carnet",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Fecha aproximada.",
+      "fecha": "2027-01-12",
+      "etiquetas": [],
+      "x": 60,
+      "y": 190
+    }
+  ],
+  "conexiones": [
+    {
+      "desde": "b2",
+      "hacia": "b1",
+      "texto": ""
+    }
+  ]
+}
