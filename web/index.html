@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organizador</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <strong class="logo">Organizador</strong>
+    <nav>
+      <button data-vista="tablero" class="pestana">Tablero</button>
+      <button data-vista="mapa" class="pestana">Relaciones</button>
+    </nav>
+    <span id="estado-guardado" class="guardado"></span>
+  </header>
+
+  <div class="cuerpo">
+    <aside class="lateral">
+      <div class="lateral-titulo">Proyectos</div>
+      <ul id="lista-proyectos"></ul>
+      <button id="nuevo-proyecto" class="boton secundario ancho">+ Nuevo proyecto</button>
+    </aside>
+
+    <main id="principal"></main>
+
+    <aside id="panel" class="panel oculto"></aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

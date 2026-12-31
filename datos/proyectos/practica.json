@@ -1,0 +1,75 @@
+{
+  "id": "practica",
+  "nombre": "Práctica profesional",
+  "orden": 2,
+  "color": "#22a06b",
+  "descripcion": "Ejemplo para completar: conseguir la práctica.",
+  "bloques": [
+    {
+      "id": "b1",
+      "titulo": "Armar lista de prácticas que calzan",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [
+        "universidad"
+      ],
+      "x": 60,
+      "y": 90
+    },
+    {
+      "id": "b2",
+      "titulo": "Actualizar CV",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 60,
+      "y": 220
+    },
+    {
+      "id": "b3",
+      "titulo": "Postular",
+      "tipo": "tarea",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [],
+      "x": 340,
+      "y": 150
+    },
+    {
+      "id": "b4",
+      "titulo": "Práctica conseguida",
+      "tipo": "hito",
+      "estado": "pendiente",
+      "notas": "Ejemplo: cámbialo por tu paso real.",
+      "fecha": "",
+      "etiquetas": [
+        "universidad"
+      ],
+      "x": 620,
+      "y": 150
+    }
+  ],
+  "conexiones": [
+    {
+      "desde": "b1",
+      "hacia": "b3",
+      "texto": ""
+    },
+    {
+      "desde": "b2",
+      "hacia": "b3",
+      "texto": ""
+    },
+    {
+      "desde": "b3",
+      "hacia": "b4",
+      "texto": ""
+    }
+  ],
+  "ejemplo": true
+}

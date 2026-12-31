@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Exporta imágenes PNG de tus proyectos sin abrir el navegador.
+
+Genera en la carpeta imagenes/:
+  - tablero.png              resumen de todos los proyectos
+  - relaciones.png           proyectos conectados por etiquetas
+  - flujo-<proyecto>.png     el lienzo de bloques de cada proyecto
+
+Necesita Pillow:  pip install -r requirements.txt
+
+Uso:
+    python exportar.py                  # todo
+    python exportar.py --proyecto hermes
+"""
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+RAIZ = Path(__file__).resolve().parent
+PROYECTOS = RAIZ / "datos" / "proyectos"
+ESCALA = 2  # dibuja al doble para que se vea nítido
+
+# Mismos valores que web/app.js
+ANCHO_BLOQUE = 210
+ESTADOS = {
+    "pendiente": ("Pendiente", "#8a94a6"),
+    "en-curso": ("En curso", "#e5a000"),
+    "hecho": ("Hecho", "#22a06b"),
+}
+TIPOS = {
+    "tarea": ("Tarea", "#ffffff", "#c9d1e0"),
+    "hito": ("Hito", "#eef3ff", "#4f7cff"),
+    "recurso": ("Recurso", "#f1faf5", "#6cc39a"),
+    "idea": ("Idea", "#fff8e6", "#e5b84a"),
+}
+TEXTO = "#1f2533"
+GRIS = "#5d667a"
+GRIS_CLARO = "#7a8499"
+
+_RUTAS_FUENTE = {
+    False: ["DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf"],
+    True: ["DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+           "C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf",
+           "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/Library/Fonts/Arial Bold.ttf"],
+}
+_cache = {}
+
+
+def fuente(tam, negrita=False):
+    clave = (tam, negrita)
+    if clave not in _cache:
+        for ruta in _RUTAS_FUENTE[negrita]:
+            try:
+                _cache[clave] = ImageFont.truetype(ruta, int(tam * ESCALA))
+                break
+            except OSError:
+                continue
+        else:
+            _cache[clave] = ImageFont.load_default(size=int(tam * ESCALA))
+    return _cache[clave]
+
+
+def S(v):
+    return v * ESCALA
+
+
+def leer_proyectos():
+    proyectos = []
+    for archivo in sorted(PROYECTOS.glob("*.json")):
+        datos = json.loads(archivo.read_text(encoding="utf-8"))
+        datos["id"] = archivo.stem
+        datos.setdefault("bloques", [])
+        datos.setdefault("conexiones", [])
+        datos.setdefault("color", "#4f7cff")
+        proyectos.append(datos)
+    proyectos.sort(key=lambda p: (p.get("orden", 999), p.get("nombre", "")))
+    return proyectos
+
+
+# ---------- Geometría (igual que en app.js) ----------
+def envolver(texto, maximo=24, lineas=3):
+    out, linea = [], ""
+    for p in str(texto or "Sin título").split():
+        if len(p) > maximo:
+            p = p[: maximo - 1] + "…"
+        if len((linea + " " + p).strip()) > maximo:
+            out.append(linea)
+            linea = p
+        else:
+            linea = (linea + " " + p).strip()
+    if linea:
+        out.append(linea)
+    if len(out) > lineas:
+        out = out[:lineas]
+        out[-1] = out[-1][: maximo - 1] + "…"
+    return out
+
+
+def alto_bloque(b):
+    return 34 + len(envolver(b.get("titulo"))) * 18 + (24 if b.get("etiquetas") else 0) + 10
+
+
+def limites(p):
+    if not p["bloques"]:
+        return 0, 0, 400, 200
+    x = min(b["x"] for b in p["bloques"])
+    y = min(b["y"] for b in p["bloques"])
+    x2 = max(b["x"] + ANCHO_BLOQUE for b in p["bloques"])
+    y2 = max(b["y"] + alto_bloque(b) for b in p["bloques"])
+    return x, y, x2 - x, y2 - y
+
+
+def bezier(a, z, pasos=40):
+    dx = max(40, abs(z[0] - a[0]) / 2)
+    c1, c2 = (a[0] + dx, a[1]), (z[0] - dx, z[1])
+    puntos = []
+    for i in range(pasos + 1):
+        t = i / pasos
+        u = 1 - t
+        puntos.append((
+            u**3 * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t**3 * z[0],
+            u**3 * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t**3 * z[1],
+        ))
+    return puntos
+
+
+def flecha(d, puntos, color, ancho=2):
+    d.line([(S(x), S(y)) for x, y in puntos], fill=color, width=S(ancho), joint="curve")
+    (x1, y1), (x2, y2) = puntos[-3], puntos[-1]
+    ang = math.atan2(y2 - y1, x2 - x1)
+    largo, abre = 10, 0.45
+    punta = [(x2, y2),
+             (x2 - largo * math.cos(ang - abre), y2 - largo * math.sin(ang - abre)),
+             (x2 - largo * math.cos(ang + abre), y2 - largo * math.sin(ang + abre))]
+    d.polygon([(S(x), S(y)) for x, y in punta], fill=color)
+
+
+def texto(d, x, y, t, tam=13, color=TEXTO, negrita=False, ancla="ls"):
+    d.text((S(x), S(y)), str(t), font=fuente(tam, negrita), fill=color, anchor=ancla)
+
+
+def largo_texto(t, tam=13, negrita=False):
+    return fuente(tam, negrita).getlength(str(t)) / ESCALA
+
+
+# ---------- Flujo de un proyecto ----------
+def dibujar_bloque(d, b, ox, oy):
+    nombre_tipo, fondo, borde = TIPOS.get(b.get("tipo"), TIPOS["tarea"])
+    nombre_estado, color_estado = ESTADOS.get(b.get("estado"), ESTADOS["pendiente"])
+    x, y, h = b["x"] + ox, b["y"] + oy, alto_bloque(b)
+    grosor = 2 if b.get("tipo") == "hito" else 1.5
+    d.rounded_rectangle([S(x), S(y), S(x + ANCHO_BLOQUE), S(y + h)], radius=S(10),
+                        fill=fondo, outline=borde, width=int(S(grosor)))
+    d.rounded_rectangle([S(x), S(y), S(x + 6), S(y + h)], radius=S(3), fill=color_estado)
+    texto(d, x + 14, y + 22, nombre_tipo.upper(), 11, GRIS)
+    d.ellipse([S(x + ANCHO_BLOQUE - 74), S(y + 14), S(x + ANCHO_BLOQUE - 66), S(y + 22)], fill=color_estado)
+    texto(d, x + ANCHO_BLOQUE - 62, y + 22, nombre_estado, 11, GRIS)
+    hecho = b.get("estado") == "hecho"
+    lineas = envolver(b.get("titulo"))
+    for i, linea in enumerate(lineas):
+        ly = y + 48 + i * 18
+        texto(d, x + 14, ly, linea, 14, GRIS_CLARO if hecho else TEXTO, negrita=True)
+        if hecho:
+            w = largo_texto(linea, 14, True)
+            d.line([S(x + 14), S(ly - 5), S(x + 14 + w), S(ly - 5)], fill=GRIS_CLARO, width=S(1))
+    ex, ey = x + 14, y + 48 + len(lineas) * 18 - 4
+    for et in (b.get("etiquetas") or [])[:3]:
+        t = et if len(et) <= 14 else et[:13] + "…"
+        w = largo_texto(t, 11) + 12
+        if ex + w > x + ANCHO_BLOQUE - 10:
+            break
+        d.rounded_rectangle([S(ex), S(ey), S(ex + w), S(ey + 18)], radius=S(9), fill="#edf0f6")
+        texto(d, ex + w / 2, ey + 13, t, 11, "#4a5468", ancla="ms")
+        ex += w + 5
+    if b.get("fecha"):
+        texto(d, x + ANCHO_BLOQUE - 12, y + h - 8, b["fecha"], 10, GRIS_CLARO, ancla="rs")
+
+
+def exportar_proyecto(p, salida):
+    lx, ly, lw, lh = limites(p)
+    m = 40
+    W, H = int(lw + 2 * m), int(lh + 2 * m + 40)
+    img = Image.new("RGB", (S(W), S(H)), "white")
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, S(W), S(6)], fill=p["color"])
+    texto(d, m, m, p.get("nombre", p["id"]), 18, negrita=True)
+    ox, oy = m - lx, m + 30 - ly
+    por_id = {b["id"]: b for b in p["bloques"]}
+    for c in p["conexiones"]:
+        a, z = por_id.get(c.get("desde")), por_id.get(c.get("hacia"))
+        if not a or not z:
+            continue
+        pa = (a["x"] + ox + ANCHO_BLOQUE, a["y"] + oy + alto_bloque(a) / 2)
+        pz = (z["x"] + ox, z["y"] + oy + alto_bloque(z) / 2)
+        flecha(d, bezier(pa, pz), "#8a94a6")
+        if c.get("texto"):
+            mx, my = (pa[0] + pz[0]) / 2, (pa[1] + pz[1]) / 2
+            w = largo_texto(c["texto"], 11) + 14
+            d.rounded_rectangle([S(mx - w / 2), S(my - 11), S(mx + w / 2), S(my + 9)], radius=S(10),
+                                fill="white", outline="#8a94a6", width=S(1))
+            texto(d, mx, my + 4, c["texto"], 11, "#3b4457", ancla="ms")
+    for b in p["bloques"]:
+        dibujar_bloque(d, b, ox, oy)
+    if not p["bloques"]:
+        texto(d, m, m + 60, "Este proyecto todavía no tiene bloques.", 13, GRIS_CLARO)
+    ruta = salida / f"flujo-{p['id']}.png"
+    img.save(ruta)
+    return ruta
+
+
+# ---------- Tablero ----------
+def es_medible(b):
+    return b.get("tipo") in ("tarea", "hito")
+
+
+def listos(p):
+    por_id = {b["id"]: b for b in p["bloques"]}
+    res = []
+    for b in p["bloques"]:
+        if b.get("estado") == "hecho" or not es_medible(b):
+            continue
+        previos = [por_id.get(c["desde"]) for c in p["conexiones"] if c.get("hacia") == b["id"]]
+        if all(not x or x.get("estado") == "hecho" or not es_medible(x) for x in previos):
+            res.append(b)
+    res.sort(key=lambda b: 0 if b.get("estado") == "en-curso" else 1)
+    return res
+
+
+def recortar(t, tam, ancho, negrita=False):
+    t = str(t)
+    while t and largo_texto(t, tam, negrita) > ancho:
+        t = t[:-2] + "…" if len(t) > 2 else ""
+    return t
+
+
+def exportar_tablero(proyectos, salida):
+    cols, cw, ch, gap, m = 2, 360, 190, 18, 30
+    filas = max(1, math.ceil(len(proyectos) / cols))
+    W, H = m * 2 + cols * cw + (cols - 1) * gap, 80 + filas * (ch + gap) + m
+    img = Image.new("RGB", (S(W), S(H)), "#f4f6fa")
+    d = ImageDraw.Draw(img)
+    texto(d, m, 42, "Tablero de proyectos", 20, negrita=True)
+    texto(d, m, 64, "Avance de tareas e hitos, y lo que está listo para empezar", 12, GRIS)
+    for i, p in enumerate(proyectos):
+        x = m + (i % cols) * (cw + gap)
+        y = 80 + (i // cols) * (ch + gap)
+        d.rounded_rectangle([S(x), S(y), S(x + cw), S(y + ch)], radius=S(10), fill="white", outline="#e1e5ee", width=S(1))
+        d.rounded_rectangle([S(x), S(y), S(x + cw), S(y + 5)], radius=S(3), fill=p["color"])
+        nombre = recortar(p.get("nombre", p["id"]), 15, cw - 100, True)
+        texto(d, x + 16, y + 30, nombre, 15, negrita=True)
+        if p.get("ejemplo"):
+            w = largo_texto("ejemplo", 10) + 12
+            ex = x + 16 + largo_texto(nombre, 15, True) + 8
+            d.rounded_rectangle([S(ex), S(y + 18), S(ex + w), S(y + 34)], radius=S(4), fill="#fff3d6")
+            texto(d, ex + w / 2, y + 30, "ejemplo", 10, "#8a6100", ancla="ms")
+        texto(d, x + 16, y + 50, recortar(p.get("descripcion", ""), 11, cw - 32), 11, GRIS)
+        med = [b for b in p["bloques"] if es_medible(b)]
+        hechos = sum(1 for b in med if b.get("estado") == "hecho")
+        pct = hechos / len(med) if med else 0
+        d.rounded_rectangle([S(x + 16), S(y + 62), S(x + cw - 16), S(y + 70)], radius=S(4), fill="#edf0f6")
+        if pct:
+            d.rounded_rectangle([S(x + 16), S(y + 62), S(x + 16 + (cw - 32) * pct), S(y + 70)], radius=S(4), fill=p["color"])
+        texto(d, x + 16, y + 88, f"{hechos} de {len(med)} tareas e hitos hechos · {len(p['bloques'])} bloques", 11, GRIS)
+        texto(d, x + 16, y + 110, "LISTO PARA EMPEZAR", 10, GRIS_CLARO)
+        sig = listos(p)[:3]
+        for j, b in enumerate(sig):
+            _, color = ESTADOS.get(b.get("estado"), ESTADOS["pendiente"])
+            by = y + 130 + j * 20
+            d.ellipse([S(x + 18), S(by - 8), S(x + 25), S(by - 1)], fill=color)
+            texto(d, x + 32, by, recortar(b.get("titulo"), 12, cw - 50), 12)
+        if not sig:
+            texto(d, x + 16, y + 130, "Nada por ahora", 12, GRIS_CLARO)
+    ruta = salida / "tablero.png"
+    img.save(ruta)
+    return ruta
+
+
+# ---------- Relaciones ----------
+def exportar_relaciones(proyectos, salida):
+    etiquetas = {}
+    for p in proyectos:
+        for b in p["bloques"]:
+            for et in b.get("etiquetas") or []:
+                etiquetas.setdefault(et, set()).add(p["id"])
+    ets = sorted(etiquetas.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    filas = max(len(proyectos), len(ets), 1)
+    W, H = 760, 60 + filas * 56
+    img = Image.new("RGB", (S(W), S(H)), "white")
+    d = ImageDraw.Draw(img)
+
+    def y_p(i):
+        return 50 + i * ((H - 70) / max(len(proyectos), 1)) + 20
+
+    def y_e(i):
+        return 50 + i * ((H - 70) / max(len(ets), 1)) + 20
+
+    idx = {p["id"]: i for i, p in enumerate(proyectos)}
+    texto(d, 50, 30, "PROYECTOS", 12, GRIS_CLARO)
+    texto(d, 510, 30, "ETIQUETAS (herramientas, temas)", 12, GRIS_CLARO)
+    for j, (et, ids) in enumerate(ets):
+        for pid in ids:
+            i = idx[pid]
+            d.line([(S(x), S(y)) for x, y in bezier((250, y_p(i)), (510, y_e(j)))],
+                   fill=proyectos[i]["color"], width=S(2), joint="curve")
+    for j, (et, ids) in enumerate(ets):
+        y = y_e(j)
+        d.rounded_rectangle([S(510), S(y - 15), S(710), S(y + 15)], radius=S(15), fill="#edf0f6", outline="#c9d1e0", width=S(1))
+        texto(d, 610, y + 5, recortar(f"{et} ({len(ids)})", 13, 186), 13, ancla="ms")
+    for i, p in enumerate(proyectos):
+        y = y_p(i)
+        d.rounded_rectangle([S(50), S(y - 18), S(250), S(y + 18)], radius=S(8), fill="white", outline=p["color"], width=S(2))
+        d.rounded_rectangle([S(50), S(y - 18), S(58), S(y + 18)], radius=S(4), fill=p["color"])
+        texto(d, 68, y + 5, recortar(p.get("nombre", p["id"]), 14, 176, True), 14, negrita=True)
+    if not ets:
+        texto(d, 510, H / 2, "Agrega etiquetas a tus bloques", 13, GRIS_CLARO)
+    ruta = salida / "relaciones.png"
+    img.save(ruta)
+    return ruta
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Exporta imágenes PNG del organizador")
+    parser.add_argument("--proyecto", help="id del proyecto (nombre del archivo sin .json)")
+    parser.add_argument("--salida", default=str(RAIZ / "imagenes"))
+    args = parser.parse_args()
+
+    salida = Path(args.salida)
+    salida.mkdir(parents=True, exist_ok=True)
+    proyectos = leer_proyectos()
+    hechas = []
+    if args.proyecto:
+        elegidos = [p for p in proyectos if p["id"] == args.proyecto]
+        if not elegidos:
+            raise SystemExit(f"No encontré datos/proyectos/{args.proyecto}.json")
+        hechas.append(exportar_proyecto(elegidos[0], salida))
+    else:
+        hechas.append(exportar_tablero(proyectos, salida))
+        hechas.append(exportar_relaciones(proyectos, salida))
+        hechas += [exportar_proyecto(p, salida) for p in proyectos]
+    for ruta in hechas:
+        print(f"Imagen lista: {ruta.relative_to(RAIZ) if ruta.is_relative_to(RAIZ) else ruta}")
+
+
+if __name__ == "__main__":
+    main()
